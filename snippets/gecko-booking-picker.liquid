@@ -5,32 +5,51 @@
   til /pages/booking på produktsiden et lille klinikvalg. Valget sender kunden til
   booking-siden med ?geckoServiceId=<id>, så Gecko forvælger den rigtige behandling.
 
-  Metafelter (Produkt, type: Heltal / integer):
+  Metafelter (type: Heltal / integer), på varianten eller på produktet:
   - custom.gecko_silkeborg_id
   - custom.gecko_aarhus_id
 
-  Har produktet kun det ene ID, springes klinikvalget over og linket går direkte.
-  Har produktet ingen ID'er, gør snippet ingenting.
+  Variantens ID'er bruges for den valgte variant. Har varianten ingen, bruges
+  produktets. Er der kun ét ID, springes klinikvalget over og linket går direkte.
+  Er der ingen ID'er, går linket til booking-siden som normalt.
 {%- endcomment -%}
 
 {%- liquid
-  assign gecko_silkeborg = product.metafields.custom.gecko_silkeborg_id.value
-  assign gecko_aarhus = product.metafields.custom.gecko_aarhus_id.value
+  assign product_silkeborg = product.metafields.custom.gecko_silkeborg_id.value
+  assign product_aarhus = product.metafields.custom.gecko_aarhus_id.value
+  assign has_ids = false
+  if product_silkeborg != blank or product_aarhus != blank
+    assign has_ids = true
+  endif
+  for variant in product.variants
+    if variant.metafields.custom.gecko_silkeborg_id.value != blank or variant.metafields.custom.gecko_aarhus_id.value != blank
+      assign has_ids = true
+      break
+    endif
+  endfor
 -%}
 
-{%- if gecko_silkeborg != blank or gecko_aarhus != blank -%}
+{%- if has_ids -%}
+  <script type="application/json" id="gecko-booking-data">
+    {
+      "bookingUrl": {{ pages.booking.url | default: '/pages/booking' | json }},
+      "product": { "s": {{ product_silkeborg | json }}, "a": {{ product_aarhus | json }} },
+      "variants": {
+        {%- for variant in product.variants -%}
+          {{ variant.id | append: '' | json }}: { "s": {{ variant.metafields.custom.gecko_silkeborg_id.value | json }}, "a": {{ variant.metafields.custom.gecko_aarhus_id.value | json }} }{% unless forloop.last %},{% endunless %}
+        {%- endfor -%}
+      }
+    }
+  </script>
+
   <dialog id="gecko-clinic-picker" class="gecko-picker color-scheme color-scheme--scheme-1" aria-labelledby="gecko-clinic-picker-title">
     <form method="dialog" class="gecko-picker__inner">
       <button type="submit" class="gecko-picker__close" aria-label="Luk">&times;</button>
       <p id="gecko-clinic-picker-title" class="h5 gecko-picker__title">Vælg klinik</p>
       <p class="gecko-picker__text">Hvor vil du gerne have din behandling?</p>
       <div class="gecko-picker__buttons">
-        {%- if gecko_silkeborg != blank -%}
-          <a class="button" data-gecko-service-id="{{ gecko_silkeborg }}" href="{{ pages.booking.url | default: '/pages/booking' }}?geckoServiceId={{ gecko_silkeborg }}">Silkeborg</a>
-        {%- endif -%}
-        {%- if gecko_aarhus != blank -%}
-          <a class="button" data-gecko-service-id="{{ gecko_aarhus }}" href="{{ pages.booking.url | default: '/pages/booking' }}?geckoServiceId={{ gecko_aarhus }}">Århus</a>
-        {%- endif -%}
+        <a class="button" data-gecko-clinic="s" href="#">Silkeborg</a>
+        <a class="button" data-gecko-clinic="a" href="#">Århus</a>
       </div>
       <p class="gecko-picker__hint">Vælg klinikken igen i bookingen, så står behandlingen klar.</p>
     </form>
@@ -53,6 +72,7 @@
     .gecko-picker__text { margin: 0 0 1.25rem; }
     .gecko-picker__buttons { display: grid; gap: .75rem; }
     .gecko-picker__buttons .button { width: 100%; justify-content: center; }
+    .gecko-picker__buttons .button[hidden] { display: none; }
     .gecko-picker__hint { margin: 1rem 0 0; font-size: .85em; opacity: .7; }
     .gecko-picker__close {
       position: absolute; top: .5rem; right: .75rem;
@@ -64,8 +84,26 @@
   <script>
     (function () {
       var dialog = document.getElementById('gecko-clinic-picker');
-      if (!dialog) return;
-      var choices = dialog.querySelectorAll('[data-gecko-service-id]');
+      var dataEl = document.getElementById('gecko-booking-data');
+      if (!dialog || !dataEl) return;
+      var data = JSON.parse(dataEl.textContent);
+
+      function currentVariantId() {
+        var input = document.querySelector('form[action*="/cart/add"] [name="id"]');
+        if (input && input.value) return String(input.value);
+        var fromUrl = new URLSearchParams(location.search).get('variant');
+        return fromUrl ? String(fromUrl) : null;
+      }
+
+      function currentIds() {
+        var v = data.variants[currentVariantId()];
+        if (v && (v.s || v.a)) return v;
+        return data.product;
+      }
+
+      function urlFor(id) {
+        return data.bookingUrl + '?geckoServiceId=' + encodeURIComponent(id);
+      }
 
       function isBookingLink(a) {
         if (!a || !a.href || a.closest('#gecko-clinic-picker')) return false;
@@ -80,14 +118,22 @@
         var link = event.target.closest('a[href]');
         if (!isBookingLink(link)) return;
 
+        var ids = currentIds();
+        var available = ['s', 'a'].filter(function (k) { return ids[k]; });
+        if (available.length === 0) return; // ingen ID'er: almindeligt booking-link
+
         event.preventDefault();
-        if (choices.length === 1) {
-          window.location.href = choices[0].href;
-        } else if (typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        } else {
-          window.location.href = choices[0].href;
+        if (available.length === 1 || typeof dialog.showModal !== 'function') {
+          window.location.href = urlFor(ids[available[0]]);
+          return;
         }
+
+        dialog.querySelectorAll('[data-gecko-clinic]').forEach(function (btn) {
+          var id = ids[btn.getAttribute('data-gecko-clinic')];
+          btn.hidden = !id;
+          btn.href = id ? urlFor(id) : '#';
+        });
+        dialog.showModal();
       }, true);
 
       dialog.addEventListener('click', function (event) {
