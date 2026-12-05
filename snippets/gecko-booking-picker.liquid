@@ -1,0 +1,98 @@
+{%- comment -%}
+  Gecko booking: forvælg behandling
+  ----------------------------------
+  Når en behandling har Gecko-ID'er i metafelterne nedenfor, åbner alle "Book"-links
+  til /pages/booking på produktsiden et lille klinikvalg. Valget sender kunden til
+  booking-siden med ?geckoServiceId=<id>, så Gecko forvælger den rigtige behandling.
+
+  Metafelter (Produkt, type: Heltal / integer):
+  - custom.gecko_silkeborg_id
+  - custom.gecko_aarhus_id
+
+  Har produktet kun det ene ID, springes klinikvalget over og linket går direkte.
+  Har produktet ingen ID'er, gør snippet ingenting.
+{%- endcomment -%}
+
+{%- liquid
+  assign gecko_silkeborg = product.metafields.custom.gecko_silkeborg_id.value
+  assign gecko_aarhus = product.metafields.custom.gecko_aarhus_id.value
+-%}
+
+{%- if gecko_silkeborg != blank or gecko_aarhus != blank -%}
+  <dialog id="gecko-clinic-picker" class="gecko-picker color-scheme color-scheme--{{ settings.color_schemes.first.id }}" aria-labelledby="gecko-clinic-picker-title">
+    <form method="dialog" class="gecko-picker__inner">
+      <button type="submit" class="gecko-picker__close" aria-label="Luk">&times;</button>
+      <p id="gecko-clinic-picker-title" class="h5 gecko-picker__title">Vælg klinik</p>
+      <p class="gecko-picker__text">Hvor vil du gerne have din behandling?</p>
+      <div class="gecko-picker__buttons">
+        {%- if gecko_silkeborg != blank -%}
+          <a class="button" data-gecko-service-id="{{ gecko_silkeborg }}" href="{{ pages.booking.url | default: '/pages/booking' }}?geckoServiceId={{ gecko_silkeborg }}">Silkeborg</a>
+        {%- endif -%}
+        {%- if gecko_aarhus != blank -%}
+          <a class="button" data-gecko-service-id="{{ gecko_aarhus }}" href="{{ pages.booking.url | default: '/pages/booking' }}?geckoServiceId={{ gecko_aarhus }}">Århus</a>
+        {%- endif -%}
+      </div>
+      <p class="gecko-picker__hint">Vælg klinikken igen i bookingen, så står behandlingen klar.</p>
+    </form>
+  </dialog>
+
+  <style>
+    .gecko-picker {
+      border: 0;
+      padding: 0;
+      max-width: min(92vw, 420px);
+      width: 100%;
+      border-radius: var(--rounded-sm, 12px);
+      background: rgb(var(--background));
+      color: rgb(var(--text-color));
+      box-shadow: 0 20px 60px rgb(0 0 0 / .25);
+    }
+    .gecko-picker::backdrop { background: rgb(0 0 0 / .45); }
+    .gecko-picker__inner { position: relative; padding: 2rem 1.75rem 1.5rem; text-align: center; }
+    .gecko-picker__title { margin: 0 0 .5rem; }
+    .gecko-picker__text { margin: 0 0 1.25rem; }
+    .gecko-picker__buttons { display: grid; gap: .75rem; }
+    .gecko-picker__buttons .button { width: 100%; justify-content: center; }
+    .gecko-picker__hint { margin: 1rem 0 0; font-size: .85em; opacity: .7; }
+    .gecko-picker__close {
+      position: absolute; top: .5rem; right: .75rem;
+      background: none; border: 0; font-size: 1.75rem; line-height: 1;
+      color: inherit; cursor: pointer; padding: .25rem;
+    }
+  </style>
+
+  <script>
+    (function () {
+      var dialog = document.getElementById('gecko-clinic-picker');
+      if (!dialog) return;
+      var choices = dialog.querySelectorAll('[data-gecko-service-id]');
+
+      function isBookingLink(a) {
+        if (!a || !a.href || a.closest('#gecko-clinic-picker')) return false;
+        try {
+          var url = new URL(a.href, location.origin);
+          return url.origin === location.origin && /\/pages\/booking\/?$/.test(url.pathname) && !url.searchParams.has('geckoServiceId');
+        } catch (e) { return false; }
+      }
+
+      document.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        var link = event.target.closest('a[href]');
+        if (!isBookingLink(link)) return;
+
+        event.preventDefault();
+        if (choices.length === 1) {
+          window.location.href = choices[0].href;
+        } else if (typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        } else {
+          window.location.href = choices[0].href;
+        }
+      }, true);
+
+      dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) dialog.close();
+      });
+    })();
+  </script>
+{%- endif -%}

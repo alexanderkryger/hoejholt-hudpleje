@@ -124,6 +124,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
        {%- section 'free-gift' -%}
     {%- render 'free-gift' -%}
 
+    {%- if request.page_type == 'product' -%}
+      {%- render 'gecko-booking-picker' -%}
+    {%- endif -%}
+
       {% comment %}<script src="https://partnertrackshopify.dk/js/register.js" async></script>{% endcomment %}
 
   <!-- Google Tag Manager (noscript) -->
