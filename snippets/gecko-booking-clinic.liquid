@@ -1,0 +1,47 @@
+{%- comment -%}
+  Gecko booking: forvælg klinik og behandling
+  -------------------------------------------
+  Gecko's embed-script (iframe.js) kan forvælge en behandling via ?geckoServiceId,
+  men ikke klinikken. Når booking-siden åbnes med ?geckoClinicId=<bookingFirmaId>
+  og ?geckoServiceId=<id> (fra gecko-booking-picker.liquid), peger vi Gecko-iframen
+  direkte på Gecko's eget "vælg klinik"-trin, så både klinik og behandling er valgt.
+{%- endcomment -%}
+
+<script>
+  (function () {
+    var CLINICS = [14022, 12384]; // Silkeborg, Århus
+    var GECKO_FIRMA_ID = 14202;   // Højholt Hudpleje's Gecko-konto
+
+    var params = new URLSearchParams(location.search);
+    var clinic = Number(params.get('geckoClinicId'));
+    var service = Number(params.get('geckoServiceId'));
+    if (CLINICS.indexOf(clinic) === -1 || !service) return;
+
+    function retarget() {
+      var frame = document.querySelector('iframe[id^="iframe_"][src*="geckobooking.dk"]');
+      if (!frame) return false;
+      if (frame.dataset.geckoClinicSet) return true;
+
+      var current = new URL(frame.src);
+      var target = new URL('/site/booking.php', current.origin);
+      target.searchParams.set('show', 'new_booking');
+      target.searchParams.set('do', 'setCustomerGroup');
+      target.searchParams.set('bookingFirmaId', clinic);
+      target.searchParams.set('icCode', current.searchParams.get('icCode'));
+      target.searchParams.set('bId', current.searchParams.get('id'));
+      target.searchParams.set('firmaId', GECKO_FIRMA_ID);
+      target.searchParams.set('preSelectService', service);
+      target.searchParams.set('sSToken', current.searchParams.get('sSToken'));
+
+      frame.dataset.geckoClinicSet = '1';
+      frame.src = target.toString();
+      return true;
+    }
+
+    if (retarget()) return;
+    var tries = 0;
+    var timer = setInterval(function () {
+      if (retarget() || ++tries > 50) clearInterval(timer);
+    }, 100);
+  })();
+</script>

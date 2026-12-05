@@ -9,6 +9,9 @@
   - custom.gecko_silkeborg_id
   - custom.gecko_aarhus_id
 
+  Linket får også ?geckoClinicId=<bookingFirmaId>, som gecko-booking-clinic.liquid
+  på booking-siden bruger til at forvælge klinikken i Gecko.
+
   Variantens ID'er bruges for den valgte variant. Har varianten ingen, bruges
   produktets. Er der kun ét ID, springes klinikvalget over og linket går direkte.
   Er der ingen ID'er, går linket til booking-siden som normalt.
@@ -51,7 +54,6 @@
         <a class="button" data-gecko-clinic="s" href="#">Silkeborg</a>
         <a class="button" data-gecko-clinic="a" href="#">Århus</a>
       </div>
-      <p class="gecko-picker__hint">Vælg klinikken igen i bookingen, så står behandlingen klar.</p>
     </form>
   </dialog>
 
@@ -101,8 +103,11 @@
         return data.product;
       }
 
-      function urlFor(id) {
-        return data.bookingUrl + '?geckoServiceId=' + encodeURIComponent(id);
+      // Gecko-klinik-ID'er (bookingFirmaId) for hver klinik
+      var CLINICS = { s: 14022, a: 12384 };
+
+      function urlFor(clinic, id) {
+        return data.bookingUrl + '?geckoServiceId=' + encodeURIComponent(id) + '&geckoClinicId=' + CLINICS[clinic];
       }
 
       function isBookingLink(a) {
@@ -124,14 +129,15 @@
 
         event.preventDefault();
         if (available.length === 1 || typeof dialog.showModal !== 'function') {
-          window.location.href = urlFor(ids[available[0]]);
+          window.location.href = urlFor(available[0], ids[available[0]]);
           return;
         }
 
         dialog.querySelectorAll('[data-gecko-clinic]').forEach(function (btn) {
-          var id = ids[btn.getAttribute('data-gecko-clinic')];
+          var clinic = btn.getAttribute('data-gecko-clinic');
+          var id = ids[clinic];
           btn.hidden = !id;
-          btn.href = id ? urlFor(id) : '#';
+          btn.href = id ? urlFor(clinic, id) : '#';
         });
         dialog.showModal();
       }, true);
