@@ -32,8 +32,8 @@ Supported variables
 {%- endcapture -%}
 
 <div class="form-control" {{ block.shopify_attributes }}>
-  {%- if label != blank and show_label_as_block -%}
-    <label for="{{ id }}" class="text-subdued justify-self-{{ alignment | default: 'start' }}">{{ label }}</label>
+  {%- if label != blank and show_label_as_block or label_hidden -%}
+    <label for="{{ id }}" class="text-subdued {% if label_hidden %}sr-only{% else %}justify-self-{{ alignment | default: 'start' }}{% endif %}">{{ label }}</label>
   {%- endif -%}
 
   <div class="relative">

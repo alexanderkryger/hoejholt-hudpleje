@@ -14,7 +14,7 @@ Concurrency:
     react to its own mutations
 {%- endcomment -%}
 
-{%- if settings.gift_enabled or settings.gift_threshold_enabled or settings.gift_choice_enabled -%}
+{%- if settings.gift_enabled or settings.gift_threshold_enabled or settings.gift_choice_enabled or settings.gift_discount_celebration_enabled -%}
   <script type="module">
     import { extractSectionId } from 'theme';
 
@@ -23,12 +23,17 @@ Concurrency:
     const CELEBRATION_ENABLED = {{ settings.gift_celebration_enabled | json }};
     const CELEBRATION_TEXT = {{ settings.gift_celebration_text | json }};
     const CELEBRATION_COLORS = ['#f6a429', '#3a2d28', '#a38274', '#f9efe6', '#ffffff'];
+    const DISCOUNT_CELEBRATION_ENABLED = {{ settings.gift_discount_celebration_enabled | json }};
+    const DISCOUNT_CELEBRATION_TEXT = {{ settings.gift_discount_celebration_text | json }};
+    const DISCOUNTS_KEY = 'free-gift:discounts';
 
     export class FreeGift extends HTMLElement {
       #sectionId;
       #abortController;
       #isSyncing = false;
       #isDirty = false;
+      #discounts = null;
+      #celebrationQueue = [];
 
       connectedCallback() {
         this.#sectionId ??= extractSectionId(this);
@@ -38,6 +43,9 @@ Concurrency:
         document.addEventListener('cart:change', this.#onCartChange.bind(this), {signal: this.#abortController.signal});
         document.addEventListener('cart:refresh', this.#onCartRefresh.bind(this), {signal: this.#abortController.signal});
         document.addEventListener('click', this.#onSwapClick.bind(this), {signal: this.#abortController.signal});
+
+        // The discounts seen on the previous page are our baseline, so a discount unlocked by a reload is celebrated too
+        this.#discounts = this.#loadDiscounts();
 
         // Reconcile on load, based on the server-rendered state. This also covers the cart page, where the theme
         // reloads the page instead of dispatching "cart:change".
@@ -120,7 +128,10 @@ Concurrency:
         }
 
         this.#isSyncing = true;
-        let state = initialState;
+        let state = initialState,
+            isReloading = false;
+
+        const messages = new Set();
 
         try {
           for (let pass = 0; pass < MAX_SYNC_PASSES; pass++) {
@@ -132,6 +143,7 @@ Concurrency:
             }
 
             this.#persistState(state);
+            this.#collectDiscountMessages(state, messages);
             const operation = this.#resolveOperation(state);
 
             if (!operation) {
@@ -154,18 +166,27 @@ Concurrency:
             this.#notify(cart);
 
             if (this.#reloadCartPage()) {
+              isReloading = true;
               return;
             }
 
             const previousGiftQuantity = this.#countGifts(state);
             state = this.#parseState(cart['sections']?.[this.#sectionId]);
 
-            if (this.#countGifts(state) > previousGiftQuantity) {
-              this.#celebrate();
+            if (CELEBRATION_ENABLED && this.#countGifts(state) > previousGiftQuantity) {
+              messages.add(CELEBRATION_TEXT);
             }
+
+            this.#collectDiscountMessages(state, messages);
           }
         } finally {
           this.#isSyncing = false;
+
+          // When the cart page reloads, we keep the baseline untouched so the celebration happens after the reload
+          if (!isReloading) {
+            this.#storeDiscounts();
+            this.#celebrate([...messages]);
+          }
         }
       }
 
@@ -378,16 +399,70 @@ Concurrency:
        * CELEBRATION
        * ---------------------------------------------------------------------------------------------------------------
        *
-       * Shown when the reconciliation has added a gift. Everything is created on demand and removed afterwards, so
-       * nothing is loaded or rendered until a gift is actually added.
+       * Shown when the reconciliation has added a gift, or when the cart unlocked a new automatic discount. Everything
+       * is created on demand and removed afterwards, so nothing is loaded or rendered until there is something to show.
        */
 
       #countGifts(state) {
         return (state?.gift_lines || []).reduce((total, line) => total + line.quantity, 0);
       }
 
-      #celebrate() {
-        if (!CELEBRATION_ENABLED || document.querySelector('[data-free-gift-celebration]')) {
+      /**
+       * A discount is celebrated when its title was not applied before, and the total discount of the cart went up. The
+       * second condition prevents celebrating when the customer drops to a lower tier.
+       */
+      #collectDiscountMessages(state, messages) {
+        const current = state?.discounts;
+
+        if (!current) {
+          return;
+        }
+
+        const previous = this.#discounts;
+        this.#discounts = {total: current.total, titles: current.applied.map((discount) => discount.title)};
+
+        if (!DISCOUNT_CELEBRATION_ENABLED || !previous || current.total <= previous.total) {
+          return;
+        }
+
+        current.applied.filter((discount) => !previous.titles.includes(discount.title)).forEach((discount) => {
+          messages.add(DISCOUNT_CELEBRATION_TEXT.replace('[rabat]', discount.label));
+        });
+      }
+
+      #loadDiscounts() {
+        try {
+          return JSON.parse(sessionStorage.getItem(DISCOUNTS_KEY));
+        } catch (error) {
+          return null; // Safari in private mode does not allow access, we silently fail
+        }
+      }
+
+      #storeDiscounts() {
+        if (!this.#discounts) {
+          return;
+        }
+
+        try {
+          sessionStorage.setItem(DISCOUNTS_KEY, JSON.stringify(this.#discounts));
+        } catch (error) {
+          // Safari in private mode does not allow setting item, we silently fail
+        }
+      }
+
+      #celebrate(messages) {
+        this.#celebrationQueue.push(...messages);
+
+        // When a celebration is already running, it shows the next message of the queue by itself once it is done
+        if (!document.querySelector('[data-free-gift-celebration]')) {
+          this.#showNextCelebration();
+        }
+      }
+
+      #showNextCelebration() {
+        const text = this.#celebrationQueue.shift();
+
+        if (!text) {
           return;
         }
 
@@ -400,8 +475,8 @@ Concurrency:
         overlay.style.cssText = 'position: fixed; inset: 0; z-index: 99999999; display: grid; place-items: center; padding: 1.5rem; pointer-events: none;';
 
         message.className = 'h1 text-center color-scheme color-scheme--{{ settings.default_color_scheme.id }}';
-        message.style.cssText = 'position: relative; max-width: 40rem; padding: 1.5rem 2rem; border-radius: 1.5rem; box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.2);';
-        message.textContent = CELEBRATION_TEXT;
+        message.style.cssText = 'position: relative; max-width: 40rem; padding: 1.5rem 2rem; border-radius: 1.5rem; box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.2); white-space: pre-line;';
+        message.textContent = text;
 
         overlay.append(message);
         document.body.append(overlay);
@@ -413,7 +488,10 @@ Concurrency:
           {opacity: 0, transform: 'scale(1)'}
         ], {duration, easing: 'ease-out', fill: 'forwards'});
 
-        setTimeout(() => overlay.remove(), duration);
+        setTimeout(() => {
+          overlay.remove();
+          this.#showNextCelebration();
+        }, duration);
 
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           return; // The message is enough, we do not animate confetti

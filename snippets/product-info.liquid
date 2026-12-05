@@ -393,15 +393,15 @@ Supported variables
                 {%- liquid
                   if block.settings.type == 'text'
                     if block.settings.allow_long_text
-                      render 'input', label: block.settings.label, show_label_as_block: true, name: name, form: product_form_id, multiline: 4, alignment: alignment, required: block.settings.required, placeholder: block.settings.placeholder, maxlength: block.settings.max_length
+                      render 'input', label: block.settings.label, show_label_as_block: true, label_hidden: block.settings.hide_label, name: name, form: product_form_id, multiline: 4, alignment: alignment, required: block.settings.required, placeholder: block.settings.placeholder, maxlength: block.settings.max_length
                     else
-                      render 'input', type: 'text', label: block.settings.label, show_label_as_block: true, name: name, form: product_form_id, alignment: alignment, required: block.settings.required, placeholder: block.settings.placeholder, maxlength: block.settings.max_length
+                      render 'input', type: 'text', label: block.settings.label, show_label_as_block: true, label_hidden: block.settings.hide_label, name: name, form: product_form_id, alignment: alignment, required: block.settings.required, placeholder: block.settings.placeholder, maxlength: block.settings.max_length
                     endif
                   elsif block.settings.type == 'checkbox'
                     render 'checkbox', label: block.settings.label, name: name, form: product_form_id, value: block.settings.checkbox_value, required: block.settings.required
                   elsif block.settings.type == 'dropdown' and block.settings.select_values != blank
                     assign option_values = block.settings.select_values | split: ','
-                    render 'select', label: block.settings.label, show_label_as_block: true, option_values: option_values, show_empty_value: true, name: name, alignment: alignment, form: product_form_id, required: block.settings.required
+                    render 'select', label: block.settings.label, show_label_as_block: true, label_hidden: block.settings.hide_label, option_values: option_values, show_empty_value: true, name: name, alignment: alignment, form: product_form_id, required: block.settings.required
                   endif
                 -%}
               </div>

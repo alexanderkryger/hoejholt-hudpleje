@@ -1374,6 +1374,27 @@
         "visible_if": "{{ settings.gift_celebration_enabled }}"
       },
       {
+        "type": "checkbox",
+        "id": "gift_discount_celebration_enabled",
+        "label": "Vis konfetti og besked, når en automatisk rabat opnås",
+        "default": false
+      },
+      {
+        "type": "text",
+        "id": "gift_discount_celebration_text",
+        "label": "Besked ved rabat",
+        "info": "[rabat] erstattes med rabatten, f.eks. 15 %.",
+        "default": "Du har opnået [rabat] rabat",
+        "visible_if": "{{ settings.gift_discount_celebration_enabled }}"
+      },
+      {
+        "type": "text",
+        "id": "gift_discount_celebration_filter",
+        "label": "Kun rabatter hvor titlen indeholder",
+        "info": "F.eks. BLACK WEEK. Lad feltet stå tomt for at fejre alle automatiske rabatter.",
+        "visible_if": "{{ settings.gift_discount_celebration_enabled }}"
+      },
+      {
         "type": "text",
         "id": "gift_value",
         "label": "Gaveværdi",

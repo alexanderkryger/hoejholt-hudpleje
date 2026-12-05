@@ -1,0 +1,39 @@
+{%- comment -%}
+----------------------------------------------------------------------------------------------------------------------
+FREE GIFT (DISCOUNT)
+----------------------------------------------------------------------------------------------------------------------
+
+Outputs one discount application as JSON for the state rendered by sections/free-gift.liquid. Discount codes are
+skipped, as only discounts applied automatically are celebrated.
+
+********************************************
+Supported variables
+********************************************
+
+* discount_application: the discount application to output
+* discount_filter: when set, only discounts whose title contains this (lowercase) text are output
+{%- endcomment -%}
+
+{%- liquid
+  assign discount_title = discount_application.title | downcase
+  assign discount_label = discount_application.title
+  assign is_celebrated = true
+
+  if discount_application.type == 'discount_code'
+    assign is_celebrated = false
+  endif
+
+  if discount_filter != blank
+    unless discount_title contains discount_filter
+      assign is_celebrated = false
+    endunless
+  endif
+
+  if discount_application.value_type == 'percentage'
+    assign discount_label = discount_application.value | round | append: ' %'
+  endif
+-%}
+
+{%- if is_celebrated -%}
+  {"title":{{ discount_application.title | json }},"label":{{ discount_label | json }}}<!--discount-->
+{%- endif -%}

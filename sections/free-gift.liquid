@@ -16,7 +16,7 @@ target gift quantity is computed here as well, so the client side only has to en
 {%- liquid
   assign gift_rules_enabled = false
 
-  if settings.gift_enabled or settings.gift_threshold_enabled or settings.gift_choice_enabled
+  if settings.gift_enabled or settings.gift_threshold_enabled or settings.gift_choice_enabled or settings.gift_discount_celebration_enabled
     assign gift_rules_enabled = true
   endif
 -%}
@@ -148,8 +148,56 @@ target gift quantity is computed here as well, so the client side only has to en
     {%- endif -%}
   {%- endfor -%}
 
+  {%- liquid
+    comment
+      Automatic discounts currently applied to the cart, used by the client side to celebrate a newly unlocked discount
+    endcomment
+    assign discount_filter = settings.gift_discount_celebration_filter | downcase | strip
+    assign discounts_json = ''
+    assign discount_titles = ''
+  -%}
+
+  {%- comment -%}
+    Product discounts are allocated on the line items, order discounts on the cart, so we read both. This is the same
+    data the cart drawer displays (see snippets/line-item.liquid and sections/cart-drawer.liquid).
+  {%- endcomment -%}
+
+  {%- capture discount_applications_json -%}
+    {%- for line_item in cart.items -%}
+      {%- for discount_allocation in line_item.line_level_discount_allocations -%}
+        {%- render 'free-gift-discount', discount_application: discount_allocation.discount_application, discount_filter: discount_filter -%}
+      {%- endfor -%}
+    {%- endfor -%}
+
+    {%- for discount_application in cart.cart_level_discount_applications -%}
+      {%- render 'free-gift-discount', discount_application: discount_application, discount_filter: discount_filter -%}
+    {%- endfor -%}
+  {%- endcapture -%}
+
+  {%- liquid
+    comment
+      The same discount is allocated on several lines, so we only keep each title once
+    endcomment
+    assign discount_applications = discount_applications_json | split: '<!--discount-->'
+
+    for discount_application_json in discount_applications
+      assign discount_application_json = discount_application_json | strip
+
+      if discount_application_json == blank or discount_titles contains discount_application_json
+        continue
+      endif
+
+      if discounts_json != ''
+        assign discounts_json = discounts_json | append: ','
+      endif
+
+      assign discounts_json = discounts_json | append: discount_application_json
+      assign discount_titles = discount_titles | append: discount_application_json
+    endfor
+  -%}
+
   <free-gift hidden>
-    <script type="application/json" data-free-gift-state>{"pools":[{{ pools_json }}],"gift_lines":[{{ gift_lines_json }}]}</script>
+    <script type="application/json" data-free-gift-state>{"pools":[{{ pools_json }}],"gift_lines":[{{ gift_lines_json }}],"discounts":{"total":{{ cart.total_discount }},"applied":[{{ discounts_json }}]}}</script>
   </free-gift>
 {%- endif -%}
 
