@@ -1,0 +1,90 @@
+{%- comment -%}
+  Kontovalg: bookinger eller webshop-konto
+  ----------------------------------------
+  Kunder forveksler webshop-login (Shopify) med booking-login (Gecko).
+  Links med [data-account-chooser] (konto-ikonet i headeren og i mobilmenuen)
+  åbner derfor et valg mellem "Mine bookinger" og "Webshop-konto".
+{%- endcomment -%}
+
+{%- if shop.customer_accounts_enabled -%}
+  <dialog id="account-chooser" class="account-chooser color-scheme color-scheme--scheme-1" aria-labelledby="account-chooser-title">
+    <form method="dialog" class="account-chooser__inner">
+      <button type="submit" class="account-chooser__close" aria-label="Luk">&times;</button>
+      <p id="account-chooser-title" class="h5 account-chooser__title">Hvad vil du?</p>
+
+      <div class="account-chooser__options">
+        <a class="account-chooser__option" href="{{ pages.booking.url | default: '/pages/booking' }}#booking-login-help">
+          <span class="account-chooser__label">Mine bookinger</span>
+          <span class="account-chooser__desc">Se, ret eller aflys en behandling</span>
+        </a>
+        <a class="account-chooser__option" href="{{ routes.account_url }}" data-account-chooser-skip>
+          <span class="account-chooser__label">Webshop-konto</span>
+          <span class="account-chooser__desc">Se dine ordrer fra webshoppen</span>
+        </a>
+      </div>
+
+      <p class="account-chooser__hint">Bookinger og webshop har hvert sit login.</p>
+    </form>
+  </dialog>
+
+  <style>
+    .account-chooser {
+      border: 0;
+      padding: 0;
+      max-width: min(92vw, 420px);
+      width: 100%;
+      border-radius: var(--rounded-sm, 12px);
+      background: rgb(var(--background));
+      color: rgb(var(--text-color));
+      box-shadow: 0 20px 60px rgb(0 0 0 / .25);
+    }
+    .account-chooser::backdrop { background: rgb(0 0 0 / .45); }
+    .account-chooser__inner { position: relative; padding: 2rem 1.75rem 1.5rem; text-align: center; }
+    .account-chooser__title { margin: 0 0 1.25rem; }
+    .account-chooser__options { display: grid; gap: .75rem; }
+    .account-chooser__option {
+      display: grid;
+      gap: .2rem;
+      padding: 1rem 1.25rem;
+      border-radius: var(--button-border-radius, 999px);
+      background: rgb(var(--button-background-primary));
+      color: rgb(var(--button-text-primary));
+      text-decoration: none;
+      transition: opacity .2s;
+    }
+    .account-chooser__option + .account-chooser__option {
+      background: transparent;
+      color: rgb(var(--text-color));
+      box-shadow: inset 0 0 0 1px rgb(var(--text-color) / .35);
+    }
+    .account-chooser__option:hover { opacity: .85; }
+    .account-chooser__label { font-weight: 600; }
+    .account-chooser__desc { font-size: .85em; opacity: .8; }
+    .account-chooser__hint { margin: 1rem 0 0; font-size: .85em; opacity: .7; }
+    .account-chooser__close {
+      position: absolute; top: .5rem; right: .75rem;
+      background: none; border: 0; font-size: 1.75rem; line-height: 1;
+      color: inherit; cursor: pointer; padding: .25rem;
+    }
+  </style>
+
+  <script>
+    (function () {
+      var dialog = document.getElementById('account-chooser');
+      if (!dialog || typeof dialog.showModal !== 'function') return;
+
+      document.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        var link = event.target.closest('a[data-account-chooser]');
+        if (!link) return;
+        event.preventDefault();
+        event.stopPropagation();
+        dialog.showModal();
+      }, true);
+
+      dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) dialog.close();
+      });
+    })();
+  </script>
+{%- endif -%}

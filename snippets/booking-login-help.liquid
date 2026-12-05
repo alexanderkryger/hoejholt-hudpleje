@@ -1,0 +1,65 @@
+{%- comment -%}
+  Forklaring over Gecko-bookingen
+  -------------------------------
+  Indsætter en kort boks lige over Gecko-iframen på booking-siden, så kunder
+  ved, at de skal bruge "Log ind" i bookingen (Gecko) og ikke webshop-login.
+  Kontovalget (account-chooser.liquid) linker hertil med #booking-login-help.
+{%- endcomment -%}
+
+<template id="booking-login-help-template">
+  <div id="booking-login-help" class="booking-login-help">
+    <p class="booking-login-help__title">Vil du se, rette eller aflyse en booking?</p>
+    <p class="booking-login-help__text">
+      Brug <strong>"Log ind - Se/Ret/Slet din booking her"</strong> i bookingen herunder.
+      Det er ikke det samme login som webshoppen.
+    </p>
+  </div>
+</template>
+
+<style>
+  .booking-login-help {
+    max-width: 100%;
+    margin: 0 0 1.5rem;
+    padding: 1rem 1.25rem;
+    border-radius: var(--rounded-sm, 12px);
+    border: 1px solid rgb(var(--text-color) / .2);
+    background: rgb(var(--text-color) / .04);
+    text-align: left;
+    scroll-margin-top: 120px;
+  }
+  .booking-login-help p { margin: 0; }
+  .booking-login-help__title { font-weight: 600; margin-bottom: .25rem !important; }
+  .booking-login-help--highlight { animation: booking-login-help-pulse 1.6s ease-out 1; }
+  @keyframes booking-login-help-pulse {
+    0% { box-shadow: 0 0 0 0 rgb(var(--text-color) / .35); }
+    100% { box-shadow: 0 0 0 14px rgb(var(--text-color) / 0); }
+  }
+</style>
+
+<script>
+  (function () {
+    var template = document.getElementById('booking-login-help-template');
+    if (!template) return;
+
+    function insert() {
+      if (document.getElementById('booking-login-help')) return true;
+      var frame = document.querySelector('iframe[id^="iframe_"][src*="geckobooking.dk"]');
+      if (!frame) return false;
+
+      var box = template.content.firstElementChild.cloneNode(true);
+      frame.parentNode.insertBefore(box, frame);
+
+      if (location.hash === '#booking-login-help') {
+        box.scrollIntoView({ block: 'start' });
+        box.classList.add('booking-login-help--highlight');
+      }
+      return true;
+    }
+
+    if (insert()) return;
+    var tries = 0;
+    var timer = setInterval(function () {
+      if (insert() || ++tries > 50) clearInterval(timer);
+    }, 100);
+  })();
+</script>

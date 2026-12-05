@@ -127,7 +127,7 @@ Supported variables
             {%- endif -%}
 
             {%- if shop.customer_accounts_enabled -%}
-              <a href="{{ routes.account_url }}" class="h-stack gap-2.5">
+              <a href="{{ routes.account_url }}" class="h-stack gap-2.5" data-account-chooser>
                 {%- render 'icon' with 'account', mobile_width: 16, width: section.settings.desktop_icon_size -%}
                 <span class="subheading">{{- 'header.general.account' | t -}}</span>
               </a>

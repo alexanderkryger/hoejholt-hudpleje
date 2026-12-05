@@ -329,7 +329,7 @@
 
         {%- if shop.customer_accounts_enabled -%}
           <li class="header__account-link md-max:hidden">
-            <a href="{{ routes.account_url }}" class="tap-area">
+            <a href="{{ routes.account_url }}" class="tap-area" data-account-chooser>
               <span class="sr-only">{% if customer %}{{ 'header.general.account' | t }}{% else %}{{ 'header.general.login' | t }}{% endif %}</span>
               {%- render 'icon' with 'account', mobile_width: 16, width: section.settings.desktop_icon_size -%}
             </a>
